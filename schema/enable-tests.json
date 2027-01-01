@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "cli": "nx",
+  "properties": {
+    "path": {
+      "type": "string",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "skipFormat": {
+      "type": "boolean"
+    }
+  },
+  "required": ["path"]
+}

@@ -1,1 +1,6 @@
-export { buildNxCommand, getLastPathSegment, parseArgs } from './cli';
+export {
+  buildNxArgs,
+  buildNxCommand,
+  getLastPathSegment,
+  parseArgs,
+} from './cli';

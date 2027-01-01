@@ -1,0 +1,34 @@
+name: Angular compatibility
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.3'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-${{ github.run_id }}
+          path: dist
+      - name: Test installed npm archive
+        env:
+          PROFILE: ${{ matrix.key }}
+          TARBALL: ${{ matrix.tarball }}
+          EXPECTED_TAG: ${{ matrix.tag }}
+          EXPECTED_VERSION: ${{ matrix.version }}
+        run: npm run test:consumer -- "$PROFILE" "dist/$TARBALL"

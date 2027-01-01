@@ -1,0 +1,47 @@
+# Release on merge
+
+Merge the reviewed PR into main. GitHub Actions calculates the npm release plan,
+builds the archives, tests them and publishes them. No local npm login, manual
+workflow, pre-existing tag, release commit or second PR is required.
+
+## Picking a version and npm channel
+
+The PR summary shows the proposed versions in the Angular generators build job.
+The actual plan is recalculated against npm after merge.
+
+- The first release creates the five channels in
+  [angular-releases.json](angular-releases.json). The default npm tag latest
+  remains on its current version.
+- Subsequent generator code changes advance the patch on each existing channel.
+  For prereleases the prerelease counter advances instead.
+- To override automatic versioning, edit the desired row in the same PR. For
+  example, `{"angular":21,"version":"2.4.0-beta.3","tag":"beta"}` builds for
+  Angular 21, publishes version 2.4.0-beta.3 and moves beta. A change only to
+  this file selects only the changed rows for publication. Use an unused exact
+  SemVer and a valid npm dist-tag. The version field is the last explicit
+  request. Subsequent automatic bumps live in npm and Git releases. Changing
+  channels does not remove earlier tags. Naming latest explicitly opts into
+  moving the default install channel.
+- A docs-only or tests-only PR runs checks without publishing.
+
+## Checks and recovery
+
+Pull requests get read-only permissions. Each tested artifact includes the
+commit SHA, Angular profile and npm channel. The main push runs once per
+relevant update. The 11 consumers install those exact archives, covering Angular
+18–22. Only after every test passes does the publish job receive the existing
+NPM_TOKEN through the npm step. The final job creates Git tags and GitHub
+Releases with the built commit and SHA-512 digests.
+
+The release job checks all candidate digests and current npm tags before
+publishing. An interrupted publish can be retried on the same commit. Already
+published packages with matching versions, commit, channel and digest are
+skipped. A conflicting version or tag stops the job. Inspect the registry before
+retrying. Never overwrite an existing version or tag belonging to a different
+commit. The npm and GitHub services are separate, so a failed run may have
+completed only some publications. If only release creation fails, rerun failed
+jobs while the build artifact remains available.
+
+Only merge trusted changes to publishing code. Protect main against direct
+pushes. A direct push to main with release inputs also triggers publication. The
+npm publisher must be allowed to publish this package non-interactively.

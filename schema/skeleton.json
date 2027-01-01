@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "cli": "nx",
+  "properties": {
+    "path": {
+      "type": "string",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "skipFormat": {
+      "type": "boolean"
+    },
+    "module": {
+      "type": "string"
+    },
+    "prefix": {
+      "type": "string"
+    },
+    "skeletonType": {
+      "type": "string",
+      "enum": ["line", "card", "list", "table", "avatar"]
+    }
+  },
+  "required": ["path"]
+}
