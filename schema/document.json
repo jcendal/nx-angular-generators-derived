@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "cli": "nx",
+  "properties": {
+    "path": {
+      "type": "string",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "skipFormat": {
+      "type": "boolean"
+    },
+    "agents": {
+      "type": "boolean",
+      "description": "Write an AGENTS.md guide for the new library or component."
+    },
+    "story": {
+      "type": "boolean",
+      "description": "Create a colocated Storybook story for this component."
+    }
+  },
+  "required": ["path"]
+}

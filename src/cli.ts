@@ -1,172 +1,167 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
-import { execSync } from 'child_process';
+type Options = Record<string, string>;
+const packageName = '@jcendal/nx-angular-generators-derived';
 
-/**
- * Extracts the last segment of a path
- * Example: "libs/shared/ui/toasts/src/lib/component-name" -> "component-name"
- */
-function getLastPathSegment(path: string): string {
-  const normalizedPath = path.replace(/\/$/, ''); // Remove trailing slash
-  const segments = normalizedPath.split('/').filter(Boolean);
-  return segments[segments.length - 1] || '';
+function normalize(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '');
 }
 
-/**
- * Joins paths using always forward slashes (for Nx compatibility)
- */
-function joinPaths(...paths: string[]): string {
-  return paths
-    .filter(Boolean)
-    .map((p) => p.replace(/\\/g, '/').replace(/\/$/, ''))
-    .join('/');
+export function getLastPathSegment(path: string): string {
+  return normalize(path).split('/').pop() || '';
 }
 
-/**
- * Escapes an argument for command line usage
- */
-function escapeShellArg(arg: string): string {
-  // If it contains spaces or special characters, wrap in quotes
-  if (/[\s"'$`\\]/.test(arg)) {
-    // Escape double quotes and backslashes
-    return `"${arg.replace(/"/g, '\\"').replace(/\\/g, '\\\\')}"`;
-  }
-  return arg;
-}
-
-/**
- * Builds the Nx command to generate a component or library
- */
-function buildNxCommand(
-  generatorType: string,
-  path: string,
-  options: Record<string, string>
-): string {
-  // Use array to build command more safely
-  const commandParts: string[] = [
-    'npx',
-    'nx',
-    'g',
-    `@nx/angular:${generatorType}`,
-  ];
-
-  // For library, use the path as-is without duplicating the last segment
-  if (generatorType === 'library') {
-    commandParts.push(escapeShellArg(path));
-  } else {
-    // For other generators (component, service, etc.), duplicate the last segment
-    const lastSegment = getLastPathSegment(path);
-    const fullPath = joinPaths(path, lastSegment);
-    commandParts.push(escapeShellArg(fullPath));
-    commandParts.push(`--name=${escapeShellArg(lastSegment)}`);
-  }
-
-  // Process additional options
-  for (const [key, value] of Object.entries(options)) {
-    if (key === 'module') {
-      // Add .module.ts to module name
-      commandParts.push(`--module=${escapeShellArg(value)}.module.ts`);
-    } else if (generatorType === 'library' && key === 'importPathPrefix') {
-      // Convert importPathPrefix to --importPath by combining prefix with path
-      // Only add --importPath if --importPathPrefix has a non-empty value
-      if (value && value.trim() !== '') {
-        // Remove 'libs/' prefix from path if present, then combine with prefix
-        let pathForImport = path.replace(/^libs\//, '').replace(/\/$/, '');
-        const importPath = joinPaths(value, pathForImport);
-        commandParts.push(`--importPath=${escapeShellArg(importPath)}`);
-      }
-    } else {
-      commandParts.push(`--${key}=${escapeShellArg(value)}`);
-    }
-  }
-
-  return commandParts.join(' ');
-}
-
-/**
- * Parses command line arguments
- */
-function parseArgs(args: string[]): {
-  generatorType: string;
-  path: string;
-  options: Record<string, string>;
-} {
-  if (args.length < 2) {
+export function parseArgs(args: string[]) {
+  const [generatorType, path, ...flags] = args;
+  if (
+    !generatorType ||
+    !path ||
+    generatorType.startsWith('-') ||
+    path.startsWith('-') ||
+    !getLastPathSegment(path)
+  ) {
     throw new Error(
-      'Usage: npm run g <generator-type> <path> [--option=value]'
+      'Usage: nx-angular-generators-derived <generator> <path> [--option=value]'
     );
   }
-
-  const generatorType = args[0];
-  const path = args[1];
-  const options: Record<string, string> = {};
-
-  // Process options (--key=value)
-  for (let i = 2; i < args.length; i++) {
-    const arg = args[i];
-    if (arg.startsWith('--')) {
-      const [key, value] = arg.slice(2).split('=');
-      if (key && value) {
-        options[key] = value;
-      }
+  const options: Options = {};
+  for (let i = 0; i < flags.length; i++) {
+    const match = /^--([\w.-]+)(?:=([\s\S]*))?$/.exec(flags[i]);
+    if (
+      !match ||
+      ['__proto__', 'constructor', 'prototype'].includes(match[1])
+    ) {
+      throw new Error('Expected a named --option or --option=value.');
     }
-  }
-
-  return { generatorType, path, options };
-}
-
-/**
- * Main CLI function
- */
-function main() {
-  try {
-    // Get arguments (skip 'node' and script name)
-    const args = process.argv.slice(2);
-
-    if (args.length === 0) {
-      console.error(
-        'Usage: npm run g <generator-type> <path> [--option=value]'
-      );
-      console.error(
-        'Example: npm run g component libs/shared/ui/toasts/src/lib/component-name --module=ui-toasts'
-      );
-      console.error('Example: npm run g library libs/shared/ui/toasts');
-      console.error(
-        'Example: npm run g library libs/shared/ui/toasts --importPathPrefix=@myorg'
-      );
-      process.exit(1);
+    const key = match[1];
+    let value = match[2];
+    if (value === undefined && flags[i + 1] && !flags[i + 1].startsWith('--')) {
+      value = flags[++i];
     }
-
-    const { generatorType, path, options } = parseArgs(args);
-    const nxCommand = buildNxCommand(generatorType, path, options);
-
-    console.log(`Executing: ${nxCommand}`);
-    // Execute command using shell to support npx correctly
-    execSync(nxCommand, {
-      stdio: 'inherit',
-      shell: process.platform === 'win32' ? true : '/bin/sh',
-    } as any);
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error(`Error: ${error.message}`);
+    if (value === undefined && key.startsWith('no-')) {
+      options[key.slice(3)] = 'false';
     } else {
-      console.error('Unknown error:', error);
+      options[key] = value ?? 'true';
     }
-    process.exit(1);
+  }
+  return { generatorType, path: normalize(path), options };
+}
+
+export function buildNxArgs(
+  generatorType: string,
+  path: string,
+  options: Options,
+  angularMajor?: number
+): string[] {
+  const library = generatorType === 'library';
+  const directory = normalize(path);
+  const name = getLastPathSegment(directory);
+  const flags = { ...options };
+  const migrated = angularMajor !== undefined && angularMajor >= 20;
+  const directoryCommand = ['skeleton', 'document', 'enable-tests'].includes(
+    generatorType
+  );
+  const derived =
+    angularMajor !== undefined &&
+    angularMajor >= 18 &&
+    (library || directoryCommand || generatorType === 'component');
+  const collection = derived ? packageName : '@nx/angular';
+  const args = [
+    'g',
+    `${collection}:${generatorType}`,
+    library || directoryCommand ? directory : `${directory}/${name}`,
+  ];
+  if (!library && !directoryCommand) {
+    args.push('--name=' + (flags.name || name));
+    delete flags.name;
+  }
+  if (flags.module && !flags.module.endsWith('.module.ts')) {
+    flags.module += '.module.ts';
+  }
+  if (library && 'importPathPrefix' in flags) {
+    const prefix = normalize(flags.importPathPrefix.trim());
+    if (prefix)
+      flags.importPath ??= `${prefix}/${directory.replace(/^libs\//, '')}`;
+    delete flags.importPathPrefix;
+  }
+  if (angularMajor !== undefined) {
+    if (library || ['component', 'directive', 'pipe'].includes(generatorType)) {
+      flags.standalone ??= 'false';
+    }
+    if (
+      migrated &&
+      ['component', 'directive', 'service'].includes(generatorType)
+    ) {
+      flags.type ??= generatorType;
+    }
+    if (
+      migrated &&
+      ['module', 'pipe', 'guard', 'interceptor', 'resolver'].includes(
+        generatorType
+      )
+    ) {
+      flags.typeSeparator ??= '.';
+    }
+    if (
+      generatorType === 'component' &&
+      angularMajor >= 22 &&
+      flags.changeDetection === 'Default'
+    ) {
+      flags.changeDetection = 'Eager';
+    }
+  }
+  for (const [key, value] of Object.entries(flags))
+    args.push(`--${key}=${value}`);
+  return args;
+}
+
+// Keep the historical string API for display. The CLI passes argv directly to Node.
+export function buildNxCommand(
+  generatorType: string,
+  path: string,
+  options: Options
+): string {
+  return ['npx', 'nx', ...buildNxArgs(generatorType, path, options)]
+    .map((arg) =>
+      /^[a-zA-Z0-9_@.\/:=,-]+$/.test(arg)
+        ? arg
+        : "'" + arg.replace(/'/g, "'\\''") + "'"
+    )
+    .join(' ');
+}
+
+function main() {
+  const { generatorType, path, options } = parseArgs(process.argv.slice(2));
+  const workspace = createRequire(join(process.cwd(), 'package.json'));
+  const major = Number(
+    workspace('@angular/core/package.json').version.split('.')[0]
+  );
+  const profile: number | undefined = require('../package.json').angularMajor;
+  if (profile !== undefined && major !== profile) {
+    throw new Error(
+      `Angular ${major} detected. Install ${packageName}@angular-${major} for this workspace.`
+    );
+  }
+  const result = spawnSync(
+    process.execPath,
+    [
+      workspace.resolve('nx/bin/nx'),
+      ...buildNxArgs(generatorType, path, options, major),
+    ],
+    { stdio: 'inherit' }
+  );
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+}
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Generator failed');
+    process.exitCode = 1;
   }
 }
-
-// Execute if this is the main file
-// Check if running directly (not as imported module)
-const isDirectExecution =
-  (typeof require !== 'undefined' && require.main === module) ||
-  (typeof process !== 'undefined' &&
-    process.argv &&
-    process.argv[1] &&
-    process.argv[1].endsWith('cli.js'));
-
-if (isDirectExecution) {
-  main();
-}
-
-export { buildNxCommand, getLastPathSegment, parseArgs };

@@ -1,0 +1,91 @@
+{
+  "type": "object",
+  "cli": "nx",
+  "properties": {
+    "path": {
+      "type": "string",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "name": {
+      "type": "string"
+    },
+    "prefix": {
+      "type": "string"
+    },
+    "module": {
+      "type": "string"
+    },
+    "selector": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "changeDetection": {
+      "type": "string"
+    },
+    "style": {
+      "type": "string"
+    },
+    "viewEncapsulation": {
+      "type": "string"
+    },
+    "standalone": {
+      "type": "boolean"
+    },
+    "skipTests": {
+      "type": "boolean"
+    },
+    "skipFormat": {
+      "type": "boolean"
+    },
+    "inlineStyle": {
+      "type": "boolean"
+    },
+    "inlineTemplate": {
+      "type": "boolean"
+    },
+    "displayBlock": {
+      "type": "boolean"
+    },
+    "skipImport": {
+      "type": "boolean"
+    },
+    "skipSelector": {
+      "type": "boolean"
+    },
+    "export": {
+      "type": "boolean"
+    },
+    "exportDefault": {
+      "type": "boolean"
+    },
+    "ngHtml": {
+      "type": "boolean"
+    },
+    "skeleton": {
+      "type": "boolean",
+      "description": "Generate an adjacent inline loading skeleton in the same NgModule."
+    },
+    "agents": {
+      "type": "boolean",
+      "description": "Write an AGENTS.md guide for the new library or component."
+    },
+    "story": {
+      "type": "boolean",
+      "description": "Create a colocated Storybook story for this component."
+    },
+    "api": {
+      "type": "boolean",
+      "description": "Extract Angular input and output metadata."
+    },
+    "skeletonType": {
+      "type": "string",
+      "enum": ["line", "card", "list", "table", "avatar"]
+    }
+  },
+  "required": ["path"]
+}

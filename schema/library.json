@@ -1,0 +1,125 @@
+{
+  "type": "object",
+  "cli": "nx",
+  "properties": {
+    "directory": {
+      "type": "string",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "name": {
+      "type": "string"
+    },
+    "prefix": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "string"
+    },
+    "importPath": {
+      "type": "string"
+    },
+    "linter": {
+      "type": "string"
+    },
+    "unitTestRunner": {
+      "type": "string"
+    },
+    "parent": {
+      "type": "string"
+    },
+    "compilationMode": {
+      "type": "string"
+    },
+    "selector": {
+      "type": "string"
+    },
+    "style": {
+      "type": "string"
+    },
+    "changeDetection": {
+      "type": "string"
+    },
+    "viewEncapsulation": {
+      "type": "string"
+    },
+    "standalone": {
+      "type": "boolean"
+    },
+    "skipModule": {
+      "type": "boolean"
+    },
+    "skipTests": {
+      "type": "boolean"
+    },
+    "skipFormat": {
+      "type": "boolean"
+    },
+    "skipTsConfig": {
+      "type": "boolean"
+    },
+    "skipPackageJson": {
+      "type": "boolean"
+    },
+    "buildable": {
+      "type": "boolean"
+    },
+    "publishable": {
+      "type": "boolean"
+    },
+    "strict": {
+      "type": "boolean"
+    },
+    "addModuleSpec": {
+      "type": "boolean"
+    },
+    "lazy": {
+      "type": "boolean"
+    },
+    "routing": {
+      "type": "boolean"
+    },
+    "inlineTemplate": {
+      "type": "boolean"
+    },
+    "inlineStyle": {
+      "type": "boolean"
+    },
+    "flat": {
+      "type": "boolean"
+    },
+    "displayBlock": {
+      "type": "boolean"
+    },
+    "skipSelector": {
+      "type": "boolean"
+    },
+    "enableTypedLinting": {
+      "type": "boolean"
+    },
+    "setParserOptionsProject": {
+      "type": "boolean"
+    },
+    "tests": {
+      "type": "boolean",
+      "default": false,
+      "description": "Connect Jest to Nx for this new library."
+    },
+    "qualifiedName": {
+      "type": "boolean",
+      "default": false,
+      "description": "Derive the project and module name from the full path below libs/."
+    },
+    "agents": {
+      "type": "boolean",
+      "description": "Write an AGENTS.md guide for the new library or component."
+    },
+    "inferTags": {
+      "type": "boolean",
+      "description": "Infer semantic tags from a recognized libs path."
+    }
+  },
+  "required": ["directory"]
+}

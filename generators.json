@@ -1,0 +1,29 @@
+{
+  "generators": {
+    "library": {
+      "factory": "./lib/library",
+      "schema": "./schema/library.json",
+      "description": "Generate an Angular library using the classic .module.ts file convention."
+    },
+    "component": {
+      "factory": "./lib/component",
+      "schema": "./schema/component.json",
+      "description": "Generate a component with classic naming and valid NgModule metadata."
+    },
+    "skeleton": {
+      "factory": "./lib/skeleton",
+      "schema": "./schema/skeleton.json",
+      "description": "Add an inline skeleton to an existing component."
+    },
+    "document": {
+      "factory": "./lib/document",
+      "schema": "./schema/document.json",
+      "description": "Refresh component API documentation."
+    },
+    "enable-tests": {
+      "factory": "./lib/enable-tests",
+      "schema": "./schema/enable-tests.json",
+      "description": "Connect a library with a retained Jest config to Nx."
+    }
+  }
+}
