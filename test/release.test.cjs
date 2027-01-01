@@ -76,3 +76,124 @@ test('a retry recognizes the exact published artifact and rejects drift', () => 
   data['dist-tags'][p.tag] = '20.0.0';
   assert.throws(() => select(p, data, sha, false, true), /moved/);
 });
+
+const {
+  confirmPublication,
+  checkDownload,
+  RegistryDelay,
+} = require('../scripts/publish-angular.cjs');
+const candidate = {
+  ...p,
+  previous: null,
+  sha,
+  integrity: 'expected',
+  tarball: 'jcendal-nx-angular-generators-derived-18.0.0.tgz',
+};
+function timer() {
+  let ms = 0;
+  return {
+    now: () => ms,
+    sleep: async (delay) => {
+      ms += delay;
+    },
+  };
+}
+test('processing can exceed 30 seconds and the tarball can lag behind its tag', async () => {
+  const clock = timer();
+  let downloads = 0;
+  await confirmPublication(candidate, '1.4.1', {
+    ...clock,
+    read: async () => {
+      if (clock.now() < 160000) return empty;
+      const data = registry(sha);
+      if (clock.now() < 180000) delete data['dist-tags'][p.tag];
+      return data;
+    },
+    download: async () => {
+      if (++downloads === 1) throw new RegistryDelay('HTTP 404');
+    },
+  });
+  assert.equal(downloads, 2);
+  assert.ok(clock.now() >= 180000);
+});
+test('a verification timeout is bounded and does not invoke publish', async () => {
+  const clock = timer();
+  await assert.rejects(
+    confirmPublication(candidate, '1.4.1', {
+      ...clock,
+      read: async () => {
+        throw new RegistryDelay('HTTP 503');
+      },
+    }),
+    /30 minutes.*503/
+  );
+  assert.equal(clock.now(), 1800000);
+});
+test('registry conflicts and authentication errors fail without waiting', async () => {
+  for (const [change, message] of [
+    [(d) => (d['dist-tags'].latest = '2.0.0'), /latest changed/],
+    [(d) => (d['dist-tags'][p.tag] = '18.0.1'), /Channel changed/],
+    [
+      (d) => (d.versions[p.version].releaseRevision = 'b'.repeat(40)),
+      /Registry conflict/,
+    ],
+    [
+      (d) => (d.versions[p.version].dist.integrity = 'bad'),
+      /Registry conflict/,
+    ],
+    [
+      () => {
+        throw new Error('HTTP 403');
+      },
+      /403/,
+    ],
+  ]) {
+    const clock = timer();
+    await assert.rejects(
+      confirmPublication(candidate, '1.4.1', {
+        ...clock,
+        read: async () => {
+          const data = registry(sha);
+          change(data);
+          return data;
+        },
+      }),
+      message
+    );
+    assert.equal(clock.now(), 0);
+  }
+});
+test('only the exact npm tarball with the tested SHA-512 is accepted', async (t) => {
+  const bytes = Buffer.from('tested archive');
+  const profile = {
+    ...candidate,
+    integrity:
+      'sha512-' +
+      require('node:crypto')
+        .createHash('sha512')
+        .update(bytes)
+        .digest('base64'),
+  };
+  const pkg = {
+    dist: {
+      tarball:
+        'https://registry.npmjs.org/@jcendal/nx-angular-generators-derived/-/' +
+        profile.tarball,
+    },
+  };
+  const mock = t.mock.method(global, 'fetch', async () => new Response(bytes));
+  await assert.rejects(
+    checkDownload(
+      { dist: { tarball: 'https://example.invalid/other.tgz' } },
+      profile
+    ),
+    /Unexpected tarball/
+  );
+  assert.equal(mock.mock.callCount(), 0);
+  await checkDownload(pkg, profile);
+  await assert.rejects(checkDownload(pkg, candidate), /digest mismatch/);
+  mock.mock.mockImplementation(async () => new Response(null, { status: 404 }));
+  await assert.rejects(checkDownload(pkg, profile), RegistryDelay);
+  mock.mock.mockImplementation(async () => new Response(null, { status: 403 }));
+  await assert.rejects(checkDownload(pkg, profile), /HTTP 403/);
+});
