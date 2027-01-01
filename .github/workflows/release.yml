@@ -59,6 +59,9 @@ jobs:
 
   publish:
     needs: [build, consumers]
+    permissions:
+      contents: read
+      id-token: write
     if:
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.build.outputs.release == 'true'
@@ -69,17 +72,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '22.22.3'
-          registry-url: https://registry.npmjs.org/
+          node-version: '24.24.0'
           package-manager-cache: false
       - uses: actions/download-artifact@v8
         with:
           name: packages-${{ github.run_id }}
           path: dist
       - name: Publish and verify the tested archives
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node scripts/publish-angular.cjs --publish
+        working-directory: ${{ runner.temp }}
+        run: node "$GITHUB_WORKSPACE/scripts/publish-angular.cjs" --publish
 
   releases:
     needs: publish

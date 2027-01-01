@@ -4,6 +4,23 @@ Merge the reviewed PR into main. GitHub Actions calculates the npm release plan,
 builds the archives, tests them and publishes them. No local npm login, manual
 workflow, pre-existing tag, release commit or second PR is required.
 
+## One-time npm setup
+
+In the package settings, configure a GitHub Actions trusted publisher:
+
+- Organization or user: `jcendal`
+- Repository: `nx-angular-generators-derived`
+- Workflow filename: `release.yml`
+- Environment name: leave blank. The publish job has no GitHub environment.
+- Enable `Allow npm publish`. Leave `Allow npm dist-tag` off. Each archive sets
+  its channel via `npm publish --tag`.
+
+Complete the first publication within two days of setup. An expired connection
+must be recreated. The publish job uses Node 24.24.0 with npm 11.21.3. See
+[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/). Retry only
+a run that already uses the OIDC workflow. Rerunning an older commit keeps its
+original authentication method.
+
 ## Picking a version and npm channel
 
 The PR summary shows the proposed versions in the Angular generators build job.
@@ -29,9 +46,10 @@ The actual plan is recalculated against npm after merge.
 Pull requests get read-only permissions. Each tested artifact includes the
 commit SHA, Angular profile and npm channel. The main push runs once per
 relevant update. The 11 consumers install those exact archives, covering Angular
-18–22. Only after every test passes does the publish job receive the existing
-NPM_TOKEN through the npm step. The final job creates Git tags and GitHub
-Releases with the built commit and SHA-512 digests.
+18–22. Only the publish job on main receives `id-token: write`. It uses npm
+Trusted Publishing from the runner's temporary directory, outside the project
+npm configuration. The final job creates Git tags and GitHub Releases with the
+built commit and SHA-512 digests.
 
 The release job checks all candidate digests and current npm tags before
 publishing. An interrupted publish can be retried on the same commit. Already
