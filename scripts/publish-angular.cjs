@@ -55,19 +55,100 @@ function state(data, p) {
     return 'published';
   throw new Error('Registry conflict for ' + p.version + ' on ' + p.tag);
 }
-async function metadata() {
-  const res = await fetch(
-    registry + '@jcendal%2fnx-angular-generators-derived',
-    {
+async function response(url) {
+  let res;
+  try {
+    res = await fetch(url, {
       headers: { 'cache-control': 'no-cache' },
+      redirect: 'error',
       signal: AbortSignal.timeout(20000),
-    }
+    });
+  } catch (error) {
+    throw new RegistryDelay('Registry request failed', { cause: error });
+  }
+  if (!res.ok) {
+    const message = 'Registry returned HTTP ' + res.status;
+    if ([404, 408, 429].includes(res.status) || res.status >= 500)
+      throw new RegistryDelay(message);
+    throw new Error(message);
+  }
+  return res;
+}
+class RegistryDelay extends Error {}
+
+async function metadata() {
+  const res = await response(
+    registry + '@jcendal%2fnx-angular-generators-derived'
   );
-  if (!res.ok) throw new Error('Registry returned HTTP ' + res.status);
   const data = await res.json();
   if (data.name !== name || !data.versions || !data['dist-tags']?.latest)
     throw new Error('Unexpected registry response');
   return data;
+}
+async function checkDownload(pkg, profile) {
+  const url = registry + name + '/-/' + profile.tarball;
+  if (pkg.dist.tarball !== url) throw new Error('Unexpected tarball URL');
+  const res = await response(url);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const digest =
+    'sha512-' + createHash('sha512').update(bytes).digest('base64');
+  if (digest !== profile.integrity)
+    throw new Error(
+      'Downloaded archive digest mismatch for ' + profile.version
+    );
+}
+
+async function confirmPublication(
+  profile,
+  latest,
+  {
+    read = metadata,
+    download = checkDownload,
+    sleep = wait,
+    now = Date.now,
+  } = {}
+) {
+  const deadline = now() + 30 * 60 * 1000;
+  let delay = 5000;
+  let reason = 'waiting for registry metadata';
+  while (now() < deadline) {
+    try {
+      const data = await read();
+      if (latest !== undefined && data['dist-tags'].latest !== latest)
+        throw new Error('latest changed');
+      const pkg = data.versions[profile.version];
+      const tagged = data['dist-tags'][profile.tag] ?? null;
+      if (
+        pkg &&
+        (pkg.dist?.integrity !== profile.integrity ||
+          pkg.releaseRevision !== profile.sha)
+      )
+        throw new Error('Registry conflict for ' + profile.version);
+      if (tagged !== profile.previous && tagged !== profile.version)
+        throw new Error('Channel changed for ' + profile.tag);
+      if (pkg && tagged === profile.version) {
+        await download(pkg, profile);
+        console.log('Verified', profile.version, profile.tag);
+        return;
+      }
+      reason = 'waiting for version and tag';
+    } catch (error) {
+      if (!(error instanceof RegistryDelay)) throw error;
+      reason = error.message;
+    }
+    const remaining = deadline - now();
+    if (remaining <= 0) break;
+    console.log('Checking', profile.version, reason);
+    await sleep(Math.min(delay, remaining));
+    delay = Math.min(delay * 2, 30000);
+  }
+  throw new Error(
+    'npm has not confirmed ' +
+      profile.version +
+      ' within 30 minutes (' +
+      reason +
+      '). Check npm before retrying failed jobs.'
+  );
 }
 async function publish(plan, dry) {
   const profiles = plan.profiles.filter((p) => p.publish);
@@ -82,7 +163,11 @@ async function publish(plan, dry) {
     const before = await metadata();
     if (keepLatest && before['dist-tags'].latest !== plan.latest)
       throw new Error('latest changed');
-    if (state(before, p) === 'published') continue;
+    if (state(before, p) === 'published') {
+      if (!dry)
+        await confirmPublication(p, keepLatest ? plan.latest : undefined);
+      continue;
+    }
     const file = checkFile(p);
     execFileSync(
       'npm',
@@ -98,22 +183,7 @@ async function publish(plan, dry) {
       { stdio: 'inherit' }
     );
     if (dry) continue;
-    let verified = false;
-    for (let i = 0; i < 10; i++) {
-      await wait(3000);
-      const after = await metadata();
-      if (keepLatest && after['dist-tags'].latest !== plan.latest)
-        throw new Error('latest changed');
-      if (
-        after.versions[p.version]?.dist?.integrity === p.integrity &&
-        after['dist-tags'][p.tag] === p.version
-      ) {
-        verified = true;
-        break;
-      }
-    }
-    if (!verified) throw new Error('Registry has not confirmed ' + p.version);
-    console.log('Verified', p.version, p.tag);
+    await confirmPublication(p, keepLatest ? plan.latest : undefined);
   }
 }
 if (require.main === module) {
@@ -131,4 +201,11 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { metadata, checkFile, state };
+module.exports = {
+  metadata,
+  checkFile,
+  state,
+  confirmPublication,
+  checkDownload,
+  RegistryDelay,
+};

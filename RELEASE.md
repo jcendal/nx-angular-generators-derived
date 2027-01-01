@@ -52,7 +52,15 @@ npm configuration. The final job creates Git tags and GitHub Releases with the
 built commit and SHA-512 digests.
 
 The release job checks all candidate digests and current npm tags before
-publishing. An interrupted publish can be retried on the same commit. Already
+publishing. npm can accept an upload several minutes before the package is
+available. The job waits up to 30 minutes per version, polling at 5, 10, 20 and
+then 30 second intervals. It checks the tag, commit, registry integrity and
+downloaded archive before advancing. These polls never repeat the upload. A
+conflicting digest, commit or tag stops the job immediately.
+
+If the timeout expires after npm accepted an upload, check the package status in
+npm. Wait for the version and tag to appear before rerunning failed jobs on the
+same commit. Do not start a new release while processing is pending. Already
 published packages with matching versions, commit, channel and digest are
 skipped. A conflicting version or tag stops the job. Inspect the registry before
 retrying. Never overwrite an existing version or tag belonging to a different
