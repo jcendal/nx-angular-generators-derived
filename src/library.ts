@@ -1,5 +1,6 @@
 import {
   formatFiles,
+  joinPathFragments,
   readJson,
   readNxJson,
   updateNxJson,
@@ -73,6 +74,9 @@ export default async function generateLibrary(tree: Tree, options: Options) {
     ...merged,
     skipFormat: true,
   });
+  if (merged.linter === 'eslint' && String(merged.standalone) === 'false') {
+    configureModuleLint(tree, previous, options.directory);
+  }
   keepJestFileName(tree, previous);
   if (merged.unitTestRunner === 'jest')
     configureTests(tree, previous, tests === true, qualifiedName === true);
@@ -103,6 +107,33 @@ export default async function generateLibrary(tree: Tree, options: Options) {
   }
   if (!merged.skipFormat) await formatFiles(tree);
   return callback;
+}
+
+// Nx puts the Angular selector rules in the TypeScript override in both
+// legacy JSON and flat configs. Keep the exception local to that override.
+function configureModuleLint(
+  tree: Tree,
+  previous: Set<string>,
+  directory: string
+) {
+  const root = joinPathFragments(directory, '');
+  for (const { path, type } of tree.listChanges()) {
+    if (type !== 'CREATE' || previous.has(path)) continue;
+    if (!path.startsWith(root + '/')) continue;
+    const file = path.slice(root.length + 1);
+    if (!/^(?:\.eslintrc\.json|eslint\.config\.[cm]?[jt]s)$/.test(file))
+      continue;
+
+    const source = tree.read(path, 'utf-8')!;
+    if (source.includes('@angular-eslint/prefer-standalone')) continue;
+    const updated = source.replace(
+      /(["'])@angular-eslint\/component-selector\1\s*:/,
+      '$1@angular-eslint/prefer-standalone$1: $1off$1, $&'
+    );
+    if (updated === source)
+      throw new Error('Missing Angular selector rules in ' + path);
+    tree.write(path, updated);
+  }
 }
 
 // Legacy consumers update displayName in jest.config.ts after generation.
