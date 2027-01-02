@@ -6,22 +6,22 @@
   },
   {
     "angular": 19,
-    "version": "19.0.0",
+    "version": "19.0.1",
     "tag": "angular-19"
   },
   {
     "angular": 20,
-    "version": "20.0.0",
+    "version": "20.0.1",
     "tag": "angular-20"
   },
   {
     "angular": 21,
-    "version": "21.0.0",
+    "version": "21.0.1",
     "tag": "angular-21"
   },
   {
     "angular": 22,
-    "version": "22.0.0",
+    "version": "22.0.1",
     "tag": "angular-22"
   }
 ]

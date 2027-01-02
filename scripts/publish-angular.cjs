@@ -86,7 +86,11 @@ async function metadata() {
   return data;
 }
 async function checkDownload(pkg, profile) {
-  const url = registry + name + '/-/' + profile.tarball;
+  // npm pack prefixes local filenames with the scope. Registry URLs keep
+  // the scope in the package path and use the unscoped filename.
+  const unscoped = name.split('/')[1];
+  const url =
+    registry + name + '/-/' + unscoped + '-' + profile.version + '.tgz';
   if (pkg.dist.tarball !== url) throw new Error('Unexpected tarball URL');
   const res = await response(url);
   const bytes = Buffer.from(await res.arrayBuffer());
