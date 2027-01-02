@@ -174,23 +174,30 @@ test('only the exact npm tarball with the tested SHA-512 is accepted', async (t)
         .update(bytes)
         .digest('base64'),
   };
-  const pkg = {
-    dist: {
-      tarball:
-        'https://registry.npmjs.org/@jcendal/nx-angular-generators-derived/-/' +
-        profile.tarball,
-    },
-  };
+  // The registry strips the scope from the filename even though npm pack
+  // includes it in the local archive name.
+  const base =
+    'https://registry.npmjs.org/@jcendal/nx-angular-generators-derived/-/';
+  const url = base + 'nx-angular-generators-derived-18.0.0.tgz';
+  const pkg = { dist: { tarball: url } };
   const mock = t.mock.method(global, 'fetch', async () => new Response(bytes));
-  await assert.rejects(
-    checkDownload(
-      { dist: { tarball: 'https://example.invalid/other.tgz' } },
-      profile
-    ),
-    /Unexpected tarball/
-  );
+  for (const tarball of [
+    'https://example.invalid/other.tgz',
+    base + profile.tarball,
+    base + 'nx-angular-generators-derived-19.0.0.tgz',
+    url.replace('@jcendal/', '@other/'),
+    url + '?other',
+  ]) {
+    await assert.rejects(
+      checkDownload({ dist: { tarball } }, profile),
+      /Unexpected tarball/
+    );
+  }
   assert.equal(mock.mock.callCount(), 0);
   await checkDownload(pkg, profile);
+  const [requestedUrl, options] = mock.mock.calls[0].arguments;
+  assert.equal(requestedUrl, url);
+  assert.equal(options.redirect, 'error');
   await assert.rejects(checkDownload(pkg, candidate), /digest mismatch/);
   mock.mock.mockImplementation(async () => new Response(null, { status: 404 }));
   await assert.rejects(checkDownload(pkg, profile), RegistryDelay);
