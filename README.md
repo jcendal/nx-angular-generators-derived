@@ -50,6 +50,10 @@ npx nx-angular-generators-derived component libs/shared/ui/toasts/src/lib/notice
 npx nx-angular-generators-derived library libs/shared/ui/cards --tests --importPathPrefix=@example
 ```
 
+- For NgModule libraries, the generator disables
+  `@angular-eslint/prefer-standalone` in the new library's TypeScript rules.
+  This applies to legacy ESLint JSON and flat configs. Standalone libraries,
+  existing configs and other Angular rules keep their defaults.
 - Libraries using Jest retain the config, test setup and spec TypeScript config.
   By default Nx skips the new library in test runs. The adapter removes its
   explicit Jest target and excludes only its config from any registered

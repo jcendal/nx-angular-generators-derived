@@ -165,6 +165,24 @@ assert.match(loading, /@use 'eccocar' as ecco/);
 assert.match(loading, /ChangeDetectionStrategy.OnPush/);
 assert.match(loading, /aria-hidden="true"/);
 assert.doesNotMatch(loading, /templateUrl|styleUrls?/);
+// Exercise the installed ESLint with the library config, including flat
+// configs whose lookup otherwise starts in the workspace root on ESLint 9.
+const eslint = join(root, 'node_modules/.bin/eslint');
+const lintOptions = { cwd: join(root, dir), encoding: 'utf8' };
+const sampleFile = sample + '/sample.component.ts';
+const rules = JSON.parse(
+  execFileSync(eslint, ['--print-config', sampleFile], lintOptions)
+).rules;
+assert.ok([0, 'off'].includes(rules['@angular-eslint/prefer-standalone'][0]));
+assert.ok(
+  [2, 'error'].includes(rules['@angular-eslint/component-selector'][0])
+);
+if (ng >= 20)
+  assert.ok([2, 'error'].includes(rules['@angular-eslint/prefer-inject'][0]));
+execFileSync(eslint, [sampleFile, sample + '/skeleton-sample.component.ts'], {
+  ...lintOptions,
+  stdio: 'inherit',
+});
 assert.throws(() => run(...args), /already exists/);
 assert.equal(read(moduleFile), moduleSource);
 assert.equal(read(sample + '/skeleton-sample.component.ts'), loading);
@@ -343,10 +361,30 @@ run(...reconnect);
 assert.ok(targets('atlas-probe').test);
 assert.ok(targets('shared-ui-connected').test);
 assert.match(read('README.md'), /nx test atlas-probe/);
+const standalone = 'libs/shared/ui/independent';
+run(
+  'library',
+  standalone,
+  '--standalone=true',
+  '--unitTestRunner=none',
+  '--skipPackageJson=true',
+  '--skipFormat=true',
+  '--interactive=false'
+);
+const configFile = fs
+  .readdirSync(standalone)
+  .find((path) =>
+    /^(?:\.eslintrc\.json|eslint\.config\.[cm]?[jt]s)$/.test(path)
+  );
+assert.ok(configFile);
+assert.doesNotMatch(
+  fs.readFileSync(join(standalone, configFile), 'utf8'),
+  /@angular-eslint\/prefer-standalone/
+);
 console.log(
   'PASS Angular',
   ng,
   'Nx',
   nx,
-  'modules, aliases, files, skeletons, dry runs, strict templates, Nx test selection'
+  'modules, ESLint, aliases, files, skeletons, dry runs, strict templates, Nx test selection'
 );
